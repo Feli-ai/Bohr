@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modelo Atómico de Bohr</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a; /* slate-900 */
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through to canvas if needed */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2rem;
+        }
+        .control-panel {
+            pointer-events: auto; /* Enable interaction for UI */
+            background: rgba(30, 41, 59, 0.8); /* slate-800 with opacity */
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        /* Custom scrollbar for select */
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.7rem top 50%;
+            background-size: 1rem auto;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas para la animación -->
+    <div id="canvas-container">
+        <canvas id="bohrCanvas"></canvas>
+    </div>
+
+    <!-- Interfaz de Usuario -->
+    <div id="ui-layer">
+        <header class="text-center md:text-left">
+            <h1 class="text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400 drop-shadow-md">
+                Modelo Atómico de Bohr
+            </h1>
+            <p class="text-slate-400 mt-2 max-w-md">
+                Los electrones orbitan el núcleo en niveles de energía fijos y circulares, similares a los planetas alrededor del sol.
+            </p>
+        </header>
+
+        <div class="flex flex-col md:flex-row justify-between items-end gap-4">
+            
+            <!-- Leyenda -->
+            <div class="control-panel p-4 rounded-xl shadow-lg w-full md:w-auto">
+                <h3 class="text-lg font-semibold mb-3 text-slate-200 border-b border-slate-600 pb-2">Leyenda</h3>
+                <ul class="space-y-2 text-sm">
+                    <li class="flex items-center gap-2">
+                        <span class="w-4 h-4 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]"></span>
+                        <span>Protones (Carga positiva)</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-4 h-4 rounded-full bg-slate-400 shadow-[0_0_10px_rgba(148,163,184,0.8)]"></span>
+                        <span>Neutrones (Sin carga)</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.8)]"></span>
+                        <span>Electrones (Carga negativa)</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Controles -->
+            <div class="control-panel p-5 rounded-xl shadow-lg flex flex-col gap-4 w-full md:w-80">
+                
+                <div>
+                    <label for="elementSelect" class="block text-sm font-medium text-slate-300 mb-1">Seleccionar Elemento Químico</label>
+                    <select id="elementSelect" class="w-full bg-slate-700 text-white border border-slate-600 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all cursor-pointer">
+                        <option value="H">Hidrógeno (H)</option>
+                        <option value="He">Helio (He)</option>
+                        <option value="Li">Litio (Li)</option>
+                        <option value="C" selected>Carbono (C)</option>
+                        <option value="O">Oxígeno (O)</option>
+                        <option value="Ne">Neón (Ne)</option>
+                        <option value="P">Fósforo (P)</option>
+                        <option value="Ca">Calcio (Ca)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center mt-2">
+                    <div class="bg-slate-700/50 p-2 rounded-lg border border-slate-600/50">
+                        <div class="text-2xl font-bold text-red-400" id="stat-p">6</div>
+                        <div class="text-xs text-slate-400">Protones</div>
+                    </div>
+                    <div class="bg-slate-700/50 p-2 rounded-lg border border-slate-600/50">
+                        <div class="text-2xl font-bold text-slate-300" id="stat-n">6</div>
+                        <div class="text-xs text-slate-400">Neutrones</div>
+                    </div>
+                    <div class="bg-slate-700/50 p-2 rounded-lg border border-slate-600/50">
+                        <div class="text-2xl font-bold text-cyan-400" id="stat-e">6</div>
+                        <div class="text-xs text-slate-400">Electrones</div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-1 flex justify-between">
+                        <span>Velocidad de Animación</span>
+                        <span id="speedValue">1x</span>
+                    </label>
+                    <input type="range" id="speedRange" min="0.1" max="3" step="0.1" value="1" class="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('bohrCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Referencias a UI
+        const elementSelect = document.getElementById('elementSelect');
+        const statP = document.getElementById('stat-p');
+        const statN = document.getElementById('stat-n');
+        const statE = document.getElementById('stat-e');
+        const speedRange = document.getElementById('speedRange');
+        const speedValue = document.getElementById('speedValue');
+
+        // Configuración de la animación
+        let width, height, centerX, centerY;
+        let animationId;
+        let time = 0;
+        let timeMultiplier = 1;
+
+        // Base de datos de elementos (modelo simplificado para Bohr)
+        const elementsData = {
+            'H':  { name: 'Hidrógeno', p: 1, n: 0, shells: [1] },
+            'He': { name: 'Helio', p: 2, n: 2, shells: [2] },
+            'Li': { name: 'Litio', p: 3, n: 4, shells: [2, 1] },
+            'C':  { name: 'Carbono', p: 6, n: 6, shells: [2, 4] },
+            'O':  { name: 'Oxígeno', p: 8, n: 8, shells: [2, 6] },
+            'Ne': { name: 'Neón', p: 10, n: 10, shells: [2, 8] },
+            'P':  { name: 'Fósforo', p: 15, n: 16, shells: [2, 8, 5] },
+            'Ca': { name: 'Calcio', p: 20, n: 20, shells: [2, 8, 8, 2] }
+        };
+
+        let currentElement = elementsData['C'];
+        let nucleusParticles = [];
+        let electrons = [];
+
+        // Distancias base
+        const orbitSpacingBase = 60;
+        const nucleusRadiusBase = 5;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            width = canvas.width;
+            height = canvas.height;
+            centerX = width / 2;
+            centerY = height / 2;
+            
+            // Recalcular el tamaño dinámico en móviles
+            let scale = Math.min(width, height) / 800;
+            if(scale > 1) scale = 1;
+            orbitSpacing = orbitSpacingBase * scale + 20;
+            nucleusRadius = nucleusRadiusBase * scale + 2;
+        }
+
+        let orbitSpacing, nucleusRadius;
+
+        function initAtom(elementKey) {
+            currentElement = elementsData[elementKey];
+            
+            // Actualizar UI stats
+            statP.textContent = currentElement.p;
+            statN.textContent = currentElement.n;
+            const totalE = currentElement.shells.reduce((a, b) => a + b, 0);
+            statE.textContent = totalE;
+
+            // 1. Generar partículas del núcleo
+            nucleusParticles = [];
+            const totalNucleons = currentElement.p + currentElement.n;
+            // Para átomos muy grandes, limitamos visualmente el núcleo para no sobrecargar
+            const visualNucleons = Math.min(totalNucleons, 50); 
+            const clusterRadius = Math.max(10, Math.sqrt(visualNucleons) * 4);
+
+            let protonsPlaced = 0;
+            let neutronsPlaced = 0;
+
+            for (let i = 0; i < visualNucleons; i++) {
+                // Posición aleatoria dentro de un círculo para formar un "racimo"
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * clusterRadius;
+                
+                let type;
+                if (protonsPlaced < currentElement.p && neutronsPlaced < currentElement.n) {
+                    type = Math.random() > 0.5 ? 'p' : 'n';
+                } else if (protonsPlaced < currentElement.p) {
+                    type = 'p';
+                } else {
+                    type = 'n';
+                }
+
+                if (type === 'p') protonsPlaced++;
+                else neutronsPlaced++;
+
+                nucleusParticles.push({
+                    x: Math.cos(angle) * r,
+                    y: Math.sin(angle) * r,
+                    type: type
+                });
+            }
+
+            // Ordenar por radio para simular 3D (las del centro se dibujan al final/arriba o al revés)
+            nucleusParticles.sort((a, b) => (a.x*a.x + a.y*a.y) - (b.x*b.x + b.y*b.y));
+
+            // 2. Generar electrones
+            electrons = [];
+            currentElement.shells.forEach((electronsInShell, shellIndex) => {
+                const nLevel = shellIndex + 1;
+                const orbitRadius = nLevel * orbitSpacing + clusterRadius;
+                
+                // Distribución uniforme a lo largo de la órbita inicial
+                const angleStep = (Math.PI * 2) / electronsInShell;
+                
+                for (let e = 0; e < electronsInShell; e++) {
+                    electrons.push({
+                        nLevel: nLevel,
+                        radius: orbitRadius,
+                        startAngle: angleStep * e,
+                        // Órbitas interiores más rápidas, exteriores más lentas
+                        speed: (0.02 / Math.sqrt(nLevel)) * (Math.random() > 0.5 ? 1 : -1) // Unos giran a izq, otros a der
+                    });
+                }
+            });
+        }
+
+        function drawNucleus() {
+            nucleusParticles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(centerX + p.x, centerY + p.y, nucleusRadius, 0, Math.PI * 2);
+                
+                if (p.type === 'p') {
+                    // Protón
+                    ctx.fillStyle = '#ef4444'; // red-500
+                    ctx.shadowColor = '#ef4444';
+                    ctx.shadowBlur = 10;
+                } else {
+                    // Neutrón
+                    ctx.fillStyle = '#94a3b8'; // slate-400
+                    ctx.shadowColor = 'transparent';
+                    ctx.shadowBlur = 0;
+                }
+                
+                ctx.fill();
+                // Borde suave
+                ctx.lineWidth = 1;
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.stroke();
+            });
+            ctx.shadowBlur = 0; // Reset
+        }
+
+        function drawOrbits() {
+            const clusterRadius = Math.max(10, Math.sqrt(Math.min(currentElement.p + currentElement.n, 50)) * 4);
+            
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.setLineDash([5, 5]); // Línea punteada para órbitas
+
+            for (let i = 0; i < currentElement.shells.length; i++) {
+                const nLevel = i + 1;
+                const orbitRadius = nLevel * orbitSpacing + clusterRadius;
+                
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, orbitRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]); // Reset
+        }
+
+        function drawElectrons() {
+            electrons.forEach(e => {
+                const currentAngle = e.startAngle + (time * e.speed);
+                const x = centerX + Math.cos(currentAngle) * e.radius;
+                const y = centerY + Math.sin(currentAngle) * e.radius;
+
+                // Dibujar electrón
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#22d3ee'; // cyan-400
+                
+                // Efecto de brillo (Glow)
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 15;
+                ctx.fill();
+
+                // Núcleo blanco del electrón para más intensidad
+                ctx.beginPath();
+                ctx.arc(x, y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowBlur = 0; // Reset
+                ctx.fill();
+            });
+        }
+
+        function animate() {
+            // Efecto de estela: en lugar de limpiar todo (clearRect), dibujamos un fondo negro semi-transparente
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.3)'; // Fondo con alpha
+            ctx.fillRect(0, 0, width, height);
+
+            drawOrbits();
+            drawNucleus();
+            drawElectrons();
+
+            time += timeMultiplier;
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // Listeners de Eventos
+        window.addEventListener('resize', () => {
+            resize();
+            initAtom(elementSelect.value); // Recalcular posiciones si cambia tamaño
+        });
+
+        elementSelect.addEventListener('change', (e) => {
+            initAtom(e.target.value);
+            time = 0; // Opcional: reiniciar tiempo al cambiar
+        });
+
+        speedRange.addEventListener('input', (e) => {
+            timeMultiplier = parseFloat(e.target.value);
+            speedValue.textContent = timeMultiplier.toFixed(1) + 'x';
+        });
+
+        // Inicialización
+        resize();
+        initAtom('C'); // Iniciar con Carbono
+        animate();
+
+    </script>
+</body>
+</html>
